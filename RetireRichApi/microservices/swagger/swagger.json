@@ -1,0 +1,812 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "RetireRich Backend API",
+    "description": "Production-ready ChatGPT Actions API for retirement planning calculations with simple and advanced retirement calculators.",
+    "version": "2.0.0",
+    "contact": {
+      "name": "RetireRich Support",
+      "email": "support@retirerich.com"
+    }
+  },
+  "host": "localhost:37836",
+  "basePath": "/",
+  "schemes": ["http", "https"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Health check and monitoring"
+    },
+    {
+      "name": "RR Actions - Calculators",
+      "description": "ChatGPT Actions API - Simple and Advanced Retirement Calculators with comprehensive features"
+    },
+    {
+      "name": "Assumptions",
+      "description": "System-wide retirement planning assumptions management"
+    }
+  ],
+  "paths": {
+    "/api/healthcheck": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Health Check",
+        "description": "Check if the service is running and healthy",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "example": "OK"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "Service is healthy"
+                },
+                "timestamp": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "uptime": {
+                  "type": "number",
+                  "description": "Server uptime in seconds"
+                },
+                "environment": {
+                  "type": "string",
+                  "example": "development"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assumptions": {
+      "get": {
+        "tags": ["Assumptions"],
+        "summary": "Get System Assumptions",
+        "description": "Retrieves the current system-wide retirement planning assumptions from the database. These assumptions are used as defaults when users don't provide custom values. Returns 404 with default values if no assumptions are configured in the database.",
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved assumptions",
+            "schema": {
+              "$ref": "#/definitions/AssumptionsResponse"
+            }
+          },
+          "404": {
+            "description": "No assumptions found - returns system defaults",
+            "schema": {
+              "$ref": "#/definitions/AssumptionsNotFoundResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Assumptions"],
+        "summary": "Update System Assumptions",
+        "description": "Updates the system-wide retirement planning assumptions in the database. This endpoint should be restricted to admin users in production. Note: Authentication middleware should be enabled for production use.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "description": "Assumptions data to update",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AssumptionsUpdateRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully updated assumptions",
+            "schema": {
+              "$ref": "#/definitions/AssumptionsUpdateResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid input - validation failed",
+            "schema": {
+              "$ref": "#/definitions/ValidationErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/v1/rr/calculators/simple": {
+      "post": {
+        "tags": ["RR Actions - Calculators"],
+        "summary": "Simple Retirement Calculator",
+        "description": "Calculate retirement plan using basic inputs with flat structure. Provides fundamental retirement corpus calculations with inflation adjustments, SIP contribution projections, and shortfall/surplus analysis.",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "description": "Simple retirement calculator inputs",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SimpleRetirementRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simple retirement calculation completed successfully",
+            "schema": {
+              "$ref": "#/definitions/RRResponseEnvelope"
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Invalid or missing API key"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/rr/calculators/advanced": {
+      "post": {
+        "tags": ["RR Actions - Calculators"],
+        "summary": "Advanced Retirement Calculator",
+        "description": "Comprehensive retirement calculator with complex data inputs including multiple investment types, dependents with expense tracking, future goals with inflation compounding, investment diversification analysis, risk factor assessment, and detailed recommendations.",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "description": "Advanced retirement calculator inputs",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AdvancedRetirementRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Advanced retirement calculation completed successfully",
+            "schema": {
+              "$ref": "#/definitions/RRResponseEnvelope"
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Invalid or missing API key"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/rr/calculators/info": {
+      "get": {
+        "tags": ["RR Actions - Calculators"],
+        "summary": "Get Calculator Information",
+        "description": "Returns information about available calculators, their features, and supported parameters. Useful for understanding which calculator to use and what data is required.",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calculator information retrieved successfully",
+            "schema": {
+              "$ref": "#/definitions/CalculatorInfoResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Invalid or missing API key"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "SimpleRetirementRequest": {
+      "type": "object",
+      "required": ["age", "retirementAge", "monthlyExpenses"],
+      "properties": {
+        "age": {
+          "type": "integer",
+          "minimum": 18,
+          "maximum": 80,
+          "description": "Current age",
+          "example": 35
+        },
+        "retirementAge": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 90,
+          "description": "Planned retirement age",
+          "example": 60
+        },
+        "lifeExpectancy": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 120,
+          "description": "Expected life expectancy age",
+          "default": 85,
+          "example": 85
+        },
+        "monthlyExpenses": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Current monthly expenses in INR",
+          "example": 50000
+        },
+        "currentCorpus": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Current retirement corpus/savings in INR",
+          "default": 0,
+          "example": 500000
+        },
+        "monthlyContribution": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Monthly contribution towards retirement (SIP) in INR",
+          "default": 0,
+          "example": 15000
+        },
+        "inflationRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "Expected annual inflation rate in percentage",
+          "default": 6,
+          "example": 6
+        },
+        "preRetirementReturn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Expected return on investments before retirement in percentage",
+          "default": 10,
+          "example": 10
+        },
+        "postRetirementReturn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "Expected return on investments after retirement in percentage",
+          "default": 7,
+          "example": 7
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code",
+          "default": "INR",
+          "example": "INR"
+        }
+      }
+    },
+    "AdvancedRetirementRequest": {
+      "type": "object",
+      "required": ["personalDetails", "monthlyExpenses"],
+      "properties": {
+        "personalDetails": {
+          "type": "object",
+          "required": ["age", "retirementAge"],
+          "properties": {
+            "age": {
+              "type": "integer",
+              "minimum": 18,
+              "maximum": 80,
+              "description": "Current age",
+              "example": 35
+            },
+            "retirementAge": {
+              "type": "integer",
+              "minimum": 40,
+              "maximum": 90,
+              "description": "Planned retirement age",
+              "example": 60
+            },
+            "gender": {
+              "type": "string",
+              "enum": ["male", "female", "other", "not_specified"],
+              "description": "Gender (optional, for insurance calculations)",
+              "example": "male"
+            }
+          }
+        },
+        "investments": {
+          "type": "array",
+          "description": "Array of all current investments",
+          "items": {
+            "type": "object",
+            "required": ["type", "currentValue"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["mutual_fund", "fixed_deposit", "gold", "stocks", "bonds", "ppf", "nps", "epf", "real_estate", "other"],
+                "description": "Type of investment",
+                "example": "mutual_fund"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Name/description of the investment",
+                "example": "HDFC Balanced Advantage Fund"
+              },
+              "currentValue": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Current value of the investment in INR",
+                "example": 500000
+              },
+              "returnRate": {
+                "type": "number",
+                "minimum": -100,
+                "maximum": 100,
+                "description": "Expected annual return rate in percentage",
+                "default": 10,
+                "example": 12
+              },
+              "isLiquid": {
+                "type": "boolean",
+                "description": "Whether the investment is liquid",
+                "default": true,
+                "example": true
+              }
+            }
+          }
+        },
+        "dependents": {
+          "type": "array",
+          "description": "Array of dependents with their details",
+          "items": {
+            "type": "object",
+            "required": ["relationship", "age"],
+            "properties": {
+              "relationship": {
+                "type": "string",
+                "enum": ["spouse", "child", "parent", "in_law", "sibling", "other"],
+                "description": "Relationship to the user",
+                "example": "spouse"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120,
+                "description": "Current age of the dependent",
+                "example": 33
+              },
+              "gender": {
+                "type": "string",
+                "enum": ["male", "female", "other"],
+                "description": "Gender of the dependent",
+                "example": "female"
+              },
+              "annualExpense": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Annual expense for this dependent in INR",
+                "default": 0,
+                "example": 100000
+              }
+            }
+          }
+        },
+        "goals": {
+          "type": "array",
+          "description": "Array of future financial goals",
+          "items": {
+            "type": "object",
+            "required": ["name", "targetYear", "currentAmount"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Name of the goal",
+                "example": "Child's higher education"
+              },
+              "category": {
+                "type": "string",
+                "enum": ["education", "wedding", "property", "vehicle", "travel", "healthcare", "business", "other"],
+                "description": "Category of the goal",
+                "default": "other",
+                "example": "education"
+              },
+              "targetYear": {
+                "type": "integer",
+                "minimum": 2026,
+                "description": "Year when this goal needs to be achieved",
+                "example": 2035
+              },
+              "currentAmount": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Estimated amount needed in today's terms (INR)",
+                "example": 2000000
+              }
+            }
+          }
+        },
+        "monthlyExpenses": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Current monthly expenses in INR",
+          "example": 50000
+        },
+        "inflationRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "Expected annual inflation rate in percentage",
+          "example": 6
+        },
+        "lifeExpectancy": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 120,
+          "description": "Expected life expectancy age",
+          "example": 85
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code",
+          "default": "INR",
+          "example": "INR"
+        }
+      }
+    },
+    "RRResponseEnvelope": {
+      "type": "object",
+      "description": "Standard RR Actions API response envelope",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["OK", "NEEDS_INPUT", "DENIED", "UPGRADE_REQUIRED", "ERROR"],
+          "description": "Response status",
+          "example": "OK"
+        },
+        "missingFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of missing required fields (for NEEDS_INPUT status)",
+          "example": []
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Status messages",
+          "example": []
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Warning messages (e.g., PII stripped)",
+          "example": []
+        },
+        "disclaimer": {
+          "type": "string",
+          "description": "Standard disclaimer for educational purposes",
+          "example": "Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice."
+        },
+        "data": {
+          "type": "object",
+          "description": "Response data (varies by endpoint)"
+        }
+      }
+    },
+    "CalculatorInfoResponse": {
+      "type": "object",
+      "description": "Calculator information and capabilities",
+      "properties": {
+        "calculators": {
+          "type": "object",
+          "properties": {
+            "simple": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Simple Retirement Calculator"
+                },
+                "description": {
+                  "type": "string",
+                  "example": "Basic retirement calculator with flat input structure"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "example": "/v1/rr/calculators/simple"
+                },
+                "method": {
+                  "type": "string",
+                  "example": "POST"
+                },
+                "requiredFields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["age", "retirementAge", "monthlyExpenses"]
+                },
+                "features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["Basic retirement corpus calculation", "Inflation-adjusted expenses", "SIP contribution projection"]
+                }
+              }
+            },
+            "advanced": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Advanced Retirement Calculator"
+                },
+                "description": {
+                  "type": "string",
+                  "example": "Comprehensive retirement calculator with complex data inputs"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "example": "/v1/rr/calculators/advanced"
+                },
+                "supportedInvestmentTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["mutual_fund", "fixed_deposit", "gold", "stocks", "bonds", "ppf", "nps", "epf", "real_estate", "other"]
+                },
+                "supportedGoalCategories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["education", "wedding", "property", "vehicle", "travel", "healthcare", "business", "other"]
+                }
+              }
+            }
+          }
+        },
+        "version": {
+          "type": "string",
+          "example": "1.0.0"
+        }
+      }
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "example": "error"
+        },
+        "message": {
+          "type": "string",
+          "example": "Error description"
+        }
+      }
+    },
+    "AssumptionsData": {
+      "type": "object",
+      "properties": {
+        "inflationRate": {
+          "type": "number",
+          "format": "double",
+          "description": "Annual inflation rate in decimal format (0.06 = 6%)",
+          "minimum": 0,
+          "maximum": 1,
+          "example": 0.06
+        },
+        "lifeExpectancy": {
+          "type": "integer",
+          "description": "Average life expectancy in years",
+          "minimum": 1,
+          "maximum": 150,
+          "example": 85
+        },
+        "safeWithdrawalRate": {
+          "type": "number",
+          "format": "double",
+          "description": "Safe withdrawal rate in decimal format (0.04 = 4%)",
+          "minimum": 0,
+          "maximum": 1,
+          "example": 0.04
+        },
+        "postRetirementReturn": {
+          "type": "number",
+          "format": "double",
+          "description": "Expected post-retirement return rate in decimal format (0.07 = 7%)",
+          "minimum": 0,
+          "maximum": 1,
+          "example": 0.07
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last update",
+          "example": "2026-02-12T14:30:00.000Z"
+        }
+      }
+    },
+    "AssumptionsResponse": {
+      "type": "object",
+      "required": ["success", "data"],
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "example": true
+        },
+        "data": {
+          "$ref": "#/definitions/AssumptionsData"
+        }
+      }
+    },
+    "AssumptionsNotFoundResponse": {
+      "type": "object",
+      "required": ["success", "error", "data"],
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "example": false
+        },
+        "error": {
+          "type": "string",
+          "example": "No assumptions found in database. Using system defaults."
+        },
+        "data": {
+          "$ref": "#/definitions/AssumptionsData"
+        }
+      }
+    },
+    "AssumptionsUpdateRequest": {
+      "type": "object",
+      "required": ["inflationRate", "lifeExpectancy"],
+      "properties": {
+        "inflationRate": {
+          "type": "number",
+          "format": "double",
+          "description": "Annual inflation rate in decimal format (0.06 = 6%)",
+          "minimum": 0,
+          "maximum": 1,
+          "example": 0.06
+        },
+        "lifeExpectancy": {
+          "type": "integer",
+          "description": "Average life expectancy in years",
+          "minimum": 1,
+          "maximum": 150,
+          "example": 85
+        },
+        "safeWithdrawalRate": {
+          "type": "number",
+          "format": "double",
+          "description": "Safe withdrawal rate in decimal format (0.04 = 4%)",
+          "minimum": 0,
+          "maximum": 1,
+          "example": 0.04
+        },
+        "postRetirementReturn": {
+          "type": "number",
+          "format": "double",
+          "description": "Expected post-retirement return rate in decimal format (0.07 = 7%)",
+          "minimum": 0,
+          "maximum": 1,
+          "example": 0.07
+        }
+      }
+    },
+    "AssumptionsUpdateResponse": {
+      "type": "object",
+      "required": ["success", "message", "data", "result"],
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "example": true
+        },
+        "message": {
+          "type": "string",
+          "example": "Assumptions updated successfully"
+        },
+        "data": {
+          "$ref": "#/definitions/AssumptionsData"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "acknowledged": {
+              "type": "boolean"
+            },
+            "modifiedCount": {
+              "type": "integer"
+            },
+            "upsertedCount": {
+              "type": "integer"
+            },
+            "upsertedId": {
+              "type": "string",
+              "nullable": true
+            }
+          }
+        }
+      }
+    },
+    "ValidationErrorResponse": {
+      "type": "object",
+      "required": ["success", "error"],
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "example": false
+        },
+        "error": {
+          "type": "string",
+          "example": "Validation error message"
+        }
+      }
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "required": ["success", "error"],
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "example": false
+        },
+        "error": {
+          "type": "string",
+          "example": "Failed to fetch assumptions"
+        },
+        "details": {
+          "type": "string",
+          "description": "Additional error details (only in development mode)",
+          "example": "MongoDB connection timeout"
+        }
+      }
+    }
+  },
+  "securityDefinitions": {
+    "Bearer": {
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header",
+      "description": "JWT Authorization header using the Bearer scheme. Example: 'Authorization: Bearer {token}'"
+    },
+    "ApiKeyAuth": {
+      "type": "apiKey",
+      "name": "x-api-key",
+      "in": "header",
+      "description": "API key for ChatGPT Actions authentication. Required for all /v1/rr/* endpoints."
+    }
+  }
+}

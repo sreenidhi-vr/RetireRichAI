@@ -1,0 +1,18 @@
+{
+    "appenders": {
+      "file": {
+        "type": "file",
+        "filename": "retirement_calculator.log"
+      },
+      "console": {
+        "type": "console"
+      }
+    },
+    "categories": {
+      "default": {
+        "appenders": ["file", "console"],
+        "level": "info"
+      }
+    }
+  }
+  

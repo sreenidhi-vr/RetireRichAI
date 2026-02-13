@@ -1,0 +1,57 @@
+{
+  "name": "retire_rich_backend",
+  "version": "1.0.0",
+  "description": "RetireRich Backend API - Production-ready retirement planning calculator API",
+  "main": "app.js",
+  "scripts": {
+    "dev": "node app.js",
+    "test": "jest",
+    "build": "webpack --config webpack.config.js",
+    "start": "node dist/bundle.js",
+    "lint": "echo 'Add eslint if required'",
+    "prisma:generate": "prisma generate",
+    "prisma:studio": "prisma studio"
+  },
+  "keywords": [
+    "retirement",
+    "calculator",
+    "financial-planning",
+    "mongodb",
+    "api",
+    "backend"
+  ],
+  "author": "Ashwin",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "crypto-js": "^4.2.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "log4js": "^6.9.1",
+    "mathjs": "^13.0.3",
+    "mongodb": "^6.8.0",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^10.0.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.4",
+    "@prisma/client": "^5.22.0",
+    "babel-loader": "^9.2.1",
+    "chai": "^5.1.1",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "jest": "^29.7.0",
+    "mocha": "^10.6.0",
+    "prisma": "^5.22.0",
+    "supertest": "^7.2.2",
+    "webpack": "^5.94.0",
+    "webpack-cli": "^5.1.4"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

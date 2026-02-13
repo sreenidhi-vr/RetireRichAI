@@ -1,0 +1,39 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "attach",
+      "name": "Attach to Process",
+      "processId": "${command:PickProcess}",
+      "port": 37836,
+      "restart": true,
+
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Launch Node.js API",
+      "program": "${workspaceFolder}/microservices/app.js", // Replace with the entry point of your app
+      "runtimeExecutable": "node",
+      "args": [],
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "37836" // Ensure this matches your API's port
+      },
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "restart": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "type": "node",
+      "request": "attach",
+      "name": "Attach to Process",
+      "processId": "${command:PickProcess}",
+      "port": 37836,
+      "restart": true,
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+    "personalDetails": {
+        "name": "string",
+        "dob": "date",
+        "gender": "string",
+        "retirementAge": 60,
+        "profession": "string",
+        "maritalStatus": "string",
+        "netIncome": 100000,
+        "alternateIncome": 25000,
+        "spouseDetails": {
+            "name": "string",
+            "dob": "date",
+            "gender": "string",
+            "isEarning": false,
+            "retirementAge": 60,
+            "profession": "string",
+            "netIncome": 100000,
+            "alternateIncome": 25000
+        }
+    },
+    "dependants": {
+        "humans": [
+            {
+                "guid": "string",
+                "relationship": "string",
+                "age": 25,
+                "eventsPlanned": [
+                    {
+                        "eventName": "string",
+                        "amountRequired": 100000,
+                        "plannedYear": 2028
+                    }
+                ]
+            }
+        ],
+        "pets": [
+            {
+                "age": 2,
+                "monthlyExpense": 4500,
+                "annualExpense": 1500,
+                "hasMedicalInsurance": false
+            }
+        ]
+    },
+    "investments": {
+        "liquidAssets": [
+            {
+                "type": "Savings / FixedDeposit / Gold / MutaulFunds / Equiy / ProvidentFund / Bond / <key in>",
+                "amount": 100000,
+                "returnsPerAnnum": 2.75
+            }
+        ],
+        "realEstate": [
+            {
+                "name": "string",
+                "type": "Plot / Appartment / IndividualHouse / <key in>",
+                "currentValue": 100000,
+                "appreciationPerAnnum": 10.5,
+                "considerAsCorpus": false,
+                "plannedYearToSell": 2032
+            }
+        ],
+        "others": [
+            {
+                "name": "stirng",
+                "annualPremium": 25000,
+                "remainingYears": 13,
+                "sumAssured": 2500000,
+                "yearOfMaturity": 2037
+            }
+        ]
+    },
+    "healthInsurance": [
+        {
+            "name": "Private Family health insurance / Employer family health insurance / Spouse Employer family health insurance / individual",
+            "amount": 1000000,
+            "membersCovered": [
+                "self / spouse / dependants guid"
+            ]
+        }
+    ],
+    "expenses": {
+        "monthlyRecurringExpense": 55000,
+        "loans": [
+            {
+                "type": "Home / Car / Education / Personal / Gold / <key in>",
+                "outstandingAmount": 100000,
+                "startDate": "date",
+                "tenureInMonths": 25,
+                "emi": 12000,
+                "roi": 7.85
+            }
+        ],
+        "annualRecurringExpense": [
+            {
+                "type": "Vehicle Insurance / Vehicle Service / Medical Expense / Birthday Expenses / Festival Expense / <key in>",
+                "amount": 15000
+            }
+        ],
+        "goals": [
+            {
+                "name": "string",
+                "amount": 100000,
+                "plannedYear": 2028
+            }
+        ]
+    }
+}

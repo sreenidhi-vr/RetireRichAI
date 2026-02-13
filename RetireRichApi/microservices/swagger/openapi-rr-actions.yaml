@@ -1,0 +1,1556 @@
+openapi: 3.0.0
+info:
+  title: RetireRich ChatGPT Actions API
+  description: |
+    API for ChatGPT Actions integration with RetireRich retirement planning service.
+    This API provides retirement projections and optimization calculations for Indian users (INR only).
+    
+    **Important Notes:**
+    - All monetary values are in Indian Rupees (INR)
+    - Service is available for ages 18-60 only
+    - PII fields (pan, aadhaar, email, phone, etc.) are automatically stripped for privacy
+    - All endpoints require API key authentication via x-api-key header
+  version: 1.0.0
+  contact:
+    name: RetireRich API Support
+    email: support@retirerich.example.com
+
+servers:
+  - url: https://api.retirerich.example.com/v1/rr
+    description: Production server (replace with your actual HTTPS URL)
+  - url: http://localhost:37836/v1/rr
+    description: Local development server
+
+security:
+  - ApiKeyAuth: []
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: |
+        API key for authentication. Required for all endpoints.
+        
+        **Configuration in ChatGPT Actions:**
+        - Authentication Type: API Key
+        - API Key: `x-api-key`
+        - Auth Type: Custom
+        
+        Contact your administrator to obtain an API key.
+    
+    # Future OAuth support (not yet implemented)
+    # BearerAuth:
+    #   type: http
+    #   scheme: bearer
+    #   bearerFormat: JWT
+    #   description: OAuth 2.0 Bearer token (future implementation)
+
+paths:
+  /health:
+    get:
+      summary: Health check endpoint
+      description: Returns service health status and uptime information
+      operationId: healthCheck
+      tags:
+        - Health
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          service:
+                            type: string
+                            example: RetireRich Actions API
+                          version:
+                            type: string
+                            example: 1.0.0
+                          uptime:
+                            type: integer
+                            description: Service uptime in seconds
+                            example: 3600
+                          timestamp:
+                            type: string
+                            format: date-time
+                            example: '2026-02-11T13:00:00.000Z'
+
+  /eligibility/check:
+    post:
+      summary: Check user eligibility
+      description: |
+        Validates if user is eligible to use the service based on age (18-60) and currency (INR only).
+        Returns DENIED status if criteria are not met.
+      operationId: checkEligibility
+      tags:
+        - Eligibility
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - age
+                - currency
+              properties:
+                age:
+                  type: integer
+                  minimum: 1
+                  maximum: 120
+                  description: Current age of the user
+                  example: 35
+                currency:
+                  type: string
+                  description: Currency code (only INR supported)
+                  example: INR
+      responses:
+        '200':
+          description: Eligibility check result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          eligible:
+                            type: boolean
+                            example: true
+                          age:
+                            type: integer
+                            example: 35
+                          currency:
+                            type: string
+                            example: INR
+                          message:
+                            type: string
+                            example: You are eligible to use the RetireRich retirement planning service.
+              examples:
+                eligible:
+                  summary: Eligible user
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      eligible: true
+                      age: 35
+                      currency: INR
+                      message: You are eligible to use the RetireRich retirement planning service.
+                denied_age:
+                  summary: Age outside allowed range
+                  value:
+                    status: DENIED
+                    missingFields: []
+                    messages:
+                      - Service is available for ages 18-60 only. Your age (65) is outside this range.
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data: {}
+                denied_currency:
+                  summary: Unsupported currency
+                  value:
+                    status: DENIED
+                    missingFields: []
+                    messages:
+                      - Only INR currency is supported at this time. Please use INR for calculations.
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data: {}
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /retirement/projection:
+    post:
+      summary: Calculate retirement projection
+      description: |
+        Calculates retirement corpus needed and projections based on user inputs.
+        Returns detailed breakdown of corpus requirements and readiness percentage.
+      operationId: retirementProjection
+      tags:
+        - Retirement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - age
+                - retirementAge
+                - monthlyExpensesINR
+                - currency
+              properties:
+                age:
+                  type: integer
+                  minimum: 18
+                  maximum: 60
+                  description: Current age
+                  example: 35
+                retirementAge:
+                  type: integer
+                  minimum: 40
+                  maximum: 80
+                  description: Planned retirement age
+                  example: 60
+                monthlyExpensesINR:
+                  type: number
+                  minimum: 1
+                  description: Current monthly expenses in INR
+                  example: 50000
+                currency:
+                  type: string
+                  description: Must be INR
+                  example: INR
+                currentCorpusINR:
+                  type: number
+                  minimum: 0
+                  description: Current retirement corpus/savings in INR
+                  default: 0
+                  example: 500000
+                monthlyContributionINR:
+                  type: number
+                  minimum: 0
+                  description: Monthly contribution to retirement savings in INR
+                  default: 0
+                  example: 15000
+                inflationPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected annual inflation rate (percentage)
+                  default: 6
+                  example: 6
+                preRetReturnPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected pre-retirement investment return rate (percentage)
+                  default: 10
+                  example: 10
+                postRetReturnPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected post-retirement investment return rate (percentage)
+                  default: 7
+                  example: 7
+                lifeExpectancyAge:
+                  type: integer
+                  minimum: 60
+                  maximum: 150
+                  description: Expected life expectancy age
+                  default: 85
+                  example: 85
+                monteCarloEnabled:
+                  type: boolean
+                  description: Enable Monte Carlo simulation for return rate variability analysis
+                  default: false
+                  example: true
+                simulations:
+                  type: integer
+                  minimum: 200
+                  maximum: 5000
+                  description: Number of Monte Carlo simulations to run (clamped to 200-5000)
+                  default: 2000
+                  example: 2000
+                returnModel:
+                  type: string
+                  enum: [normal, lognormal]
+                  description: Statistical distribution model for returns
+                  default: normal
+                  example: normal
+                expectedReturn:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: |
+                    Expected annual return rate for Monte Carlo (percentage).
+                    If not provided, uses preRetReturnPct value.
+                  example: 10
+                volatility:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  description: |
+                    Annual volatility/standard deviation of returns (as decimal, e.g., 0.15 for 15%).
+                    REQUIRED when monteCarloEnabled=true.
+                    Common values: 0.10 (low risk), 0.15 (moderate), 0.20 (high risk)
+                  example: 0.15
+                seed:
+                  type: integer
+                  description: Optional seed for deterministic Monte Carlo results (for testing/reproducibility)
+                  example: 12345
+      responses:
+        '200':
+          description: Retirement projection calculated successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          inputs:
+                            type: object
+                            description: Validated input parameters
+                          projection:
+                            type: object
+                            description: Projection results
+                            properties:
+                              yearsToRetirement:
+                                type: integer
+                              retirementYears:
+                                type: integer
+                              futureMonthlyExpenseINR:
+                                type: integer
+                              annualExpenseAtRetirementINR:
+                                type: integer
+                              totalRetirementCorpusNeededINR:
+                                type: integer
+                              corpusFromCurrentInvestmentsINR:
+                                type: integer
+                              corpusFromMonthlyContributionsINR:
+                                type: integer
+                              totalCorpusAtRetirementINR:
+                                type: integer
+                              shortfallINR:
+                                type: integer
+                              surplusINR:
+                                type: integer
+                              readinessPercentage:
+                                type: number
+                          assumptions:
+                            type: object
+                            description: Assumptions used in calculations
+                          monteCarlo:
+                            type: object
+                            description: |
+                              Monte Carlo simulation results (only present when monteCarloEnabled=true).
+                              Provides statistical distribution of possible retirement corpus outcomes.
+                            properties:
+                              simulations:
+                                type: integer
+                                description: Number of simulations run
+                                example: 2000
+                              returnModel:
+                                type: string
+                                description: Distribution model used
+                                example: normal
+                              expectedReturn:
+                                type: number
+                                description: Expected return rate (as decimal)
+                                example: 0.10
+                              volatility:
+                                type: number
+                                description: Volatility used (as decimal)
+                                example: 0.15
+                              seed:
+                                type: integer
+                                description: Seed used (if provided)
+                                example: 12345
+                              stats:
+                                type: object
+                                description: Statistical summary of simulation results
+                                properties:
+                                  meanCorpus:
+                                    type: integer
+                                    description: Mean (average) corpus across all simulations (INR)
+                                    example: 25500000
+                                  medianCorpus:
+                                    type: integer
+                                    description: Median corpus (50th percentile) (INR)
+                                    example: 24800000
+                                  percentile10:
+                                    type: integer
+                                    description: 10th percentile - pessimistic scenario (INR)
+                                    example: 18000000
+                                  percentile25:
+                                    type: integer
+                                    description: 25th percentile (INR)
+                                    example: 21000000
+                                  percentile75:
+                                    type: integer
+                                    description: 75th percentile (INR)
+                                    example: 29000000
+                                  percentile90:
+                                    type: integer
+                                    description: 90th percentile - optimistic scenario (INR)
+                                    example: 34000000
+                                  minCorpus:
+                                    type: integer
+                                    description: Minimum corpus observed (INR)
+                                    example: 12000000
+                                  maxCorpus:
+                                    type: integer
+                                    description: Maximum corpus observed (INR)
+                                    example: 45000000
+                                  successProbability:
+                                    type: number
+                                    description: Probability of non-negative corpus (%)
+                                    example: 99.85
+              examples:
+                success:
+                  summary: Successful projection
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      inputs:
+                        currentAge: 35
+                        retirementAge: 60
+                        lifeExpectancyAge: 85
+                        monthlyExpensesINR: 50000
+                        currentCorpusINR: 500000
+                        monthlyContributionINR: 15000
+                      projection:
+                        yearsToRetirement: 25
+                        retirementYears: 25
+                        futureMonthlyExpenseINR: 214642
+                        annualExpenseAtRetirementINR: 2575704
+                        totalRetirementCorpusNeededINR: 35420189
+                        corpusFromCurrentInvestmentsINR: 5417331
+                        corpusFromMonthlyContributionsINR: 19858935
+                        totalCorpusAtRetirementINR: 25276266
+                        shortfallINR: 10143923
+                        surplusINR: 0
+                        readinessPercentage: 71.36
+                      assumptions:
+                        inflationPct: 6
+                        preRetReturnPct: 10
+                        postRetReturnPct: 7
+                monte_carlo_success:
+                  summary: Successful projection with Monte Carlo
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      inputs:
+                        currentAge: 35
+                        retirementAge: 60
+                        lifeExpectancyAge: 85
+                        monthlyExpensesINR: 50000
+                        currentCorpusINR: 500000
+                        monthlyContributionINR: 15000
+                      projection:
+                        yearsToRetirement: 25
+                        retirementYears: 25
+                        futureMonthlyExpenseINR: 214642
+                        annualExpenseAtRetirementINR: 2575704
+                        totalRetirementCorpusNeededINR: 35420189
+                        corpusFromCurrentInvestmentsINR: 5417331
+                        corpusFromMonthlyContributionsINR: 19858935
+                        totalCorpusAtRetirementINR: 25276266
+                        shortfallINR: 10143923
+                        surplusINR: 0
+                        readinessPercentage: 71.36
+                      assumptions:
+                        inflationPct: 6
+                        preRetReturnPct: 10
+                        postRetReturnPct: 7
+                      monteCarlo:
+                        simulations: 2000
+                        returnModel: normal
+                        expectedReturn: 0.10
+                        volatility: 0.15
+                        seed: 12345
+                        stats:
+                          meanCorpus: 25350000
+                          medianCorpus: 24800000
+                          percentile10: 18200000
+                          percentile25: 21500000
+                          percentile75: 28900000
+                          percentile90: 33800000
+                          minCorpus: 12400000
+                          maxCorpus: 42100000
+                          successProbability: 99.95
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /retirement/optimize:
+    post:
+      summary: Calculate optimal monthly investment
+      description: |
+        Calculates the monthly investment needed to reach a target retirement corpus.
+        Provides investment options at different return rates (8%, 10%, 12%, 14%).
+      operationId: retirementOptimize
+      tags:
+        - Retirement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - age
+                - retirementAge
+                - monthlyExpensesINR
+                - targetCorpusINR
+                - currency
+              properties:
+                age:
+                  type: integer
+                  minimum: 18
+                  maximum: 60
+                  description: Current age
+                  example: 35
+                retirementAge:
+                  type: integer
+                  minimum: 40
+                  maximum: 80
+                  description: Planned retirement age
+                  example: 60
+                monthlyExpensesINR:
+                  type: number
+                  minimum: 1
+                  description: Current monthly expenses in INR
+                  example: 50000
+                targetCorpusINR:
+                  type: number
+                  minimum: 1
+                  description: Target retirement corpus in INR
+                  example: 30000000
+                currency:
+                  type: string
+                  description: Must be INR
+                  example: INR
+                currentCorpusINR:
+                  type: number
+                  minimum: 0
+                  description: Current retirement corpus/savings in INR
+                  default: 0
+                  example: 500000
+                inflationPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected annual inflation rate (percentage)
+                  default: 6
+                  example: 6
+                preRetReturnPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected pre-retirement investment return rate (percentage)
+                  default: 10
+                  example: 10
+      responses:
+        '200':
+          description: Optimization calculated successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          inputs:
+                            type: object
+                            description: Validated input parameters
+                          optimization:
+                            type: object
+                            description: Optimization results
+                            properties:
+                              yearsToRetirement:
+                                type: integer
+                              futureValueOfCurrentCorpusINR:
+                                type: integer
+                              remainingCorpusNeededINR:
+                                type: integer
+                              monthlyInvestmentNeededINR:
+                                type: integer
+                              investmentOptionsAtDifferentReturns:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    returnRatePct:
+                                      type: number
+                                    monthlyInvestmentNeededINR:
+                                      type: integer
+                          assumptions:
+                            type: object
+                            description: Assumptions used in calculations
+              examples:
+                success:
+                  summary: Successful optimization
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      inputs:
+                        currentAge: 35
+                        retirementAge: 60
+                        targetCorpusINR: 30000000
+                        currentCorpusINR: 500000
+                      optimization:
+                        yearsToRetirement: 25
+                        futureValueOfCurrentCorpusINR: 5417331
+                        remainingCorpusNeededINR: 24582669
+                        monthlyInvestmentNeededINR: 18548
+                        investmentOptionsAtDifferentReturns:
+                          - returnRatePct: 8
+                            monthlyInvestmentNeededINR: 25836
+                          - returnRatePct: 10
+                            monthlyInvestmentNeededINR: 18548
+                          - returnRatePct: 12
+                            monthlyInvestmentNeededINR: 13261
+                          - returnRatePct: 14
+                            monthlyInvestmentNeededINR: 9360
+                      assumptions:
+                        inflationPct: 6
+                        preRetReturnPct: 10
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /entitlements/status:
+    get:
+      summary: Get user entitlement status
+      description: |
+        Returns the user's entitlement tier, trial status, and subscription information.
+        Creates a new 30-day trial if the user doesn't have an entitlement record.
+      operationId: getEntitlementStatus
+      tags:
+        - Entitlements
+      parameters:
+        - in: query
+          name: userId
+          required: true
+          schema:
+            type: string
+          description: Unique user identifier (opaque ID, not email/phone)
+          example: usr_abc123xyz
+      responses:
+        '200':
+          description: Entitlement status retrieved successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          userId:
+                            type: string
+                            example: usr_abc123xyz
+                          tier:
+                            type: string
+                            enum: [BASIC, ADVANCED]
+                            example: ADVANCED
+                          hasAdvancedAccess:
+                            type: boolean
+                            example: true
+                          subscriptionStatus:
+                            type: string
+                            enum: [NONE, ACTIVE, EXPIRED]
+                            example: NONE
+                          trialStartedAt:
+                            type: string
+                            format: date-time
+                            example: '2026-02-11T13:00:00.000Z'
+                          trialEndsAt:
+                            type: string
+                            format: date-time
+                            example: '2026-03-13T13:00:00.000Z'
+                          trialDaysRemaining:
+                            type: integer
+                            example: 30
+                          isNewTrial:
+                            type: boolean
+                            example: true
+              examples:
+                new_trial:
+                  summary: New trial created
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      userId: usr_abc123xyz
+                      tier: ADVANCED
+                      hasAdvancedAccess: true
+                      subscriptionStatus: NONE
+                      trialStartedAt: '2026-02-11T13:00:00.000Z'
+                      trialEndsAt: '2026-03-13T13:00:00.000Z'
+                      trialDaysRemaining: 30
+                      isNewTrial: true
+                existing_trial:
+                  summary: Existing trial
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      userId: usr_abc123xyz
+                      tier: ADVANCED
+                      hasAdvancedAccess: true
+                      subscriptionStatus: NONE
+                      trialStartedAt: '2026-02-01T13:00:00.000Z'
+                      trialEndsAt: '2026-03-03T13:00:00.000Z'
+                      trialDaysRemaining: 10
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /goals/plan:
+    post:
+      summary: Advanced goals planning with retirement projection
+      description: |
+        **ADVANCED FEATURE** - Requires active trial or subscription.
+        
+        Calculates retirement projection with user-defined financial goals.
+        Each goal is inflated at 10% annually to its target year.
+        Goal amounts are added to the retirement corpus requirement.
+        
+        First-time users automatically get a 30-day trial. After trial expires, subscription is required.
+      operationId: goalsPlan
+      tags:
+        - Goals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+                - age
+                - retirementAge
+                - monthlyExpensesINR
+                - currency
+                - goals
+              properties:
+                userId:
+                  type: string
+                  description: Unique user identifier (opaque ID, not email/phone)
+                  example: usr_abc123xyz
+                age:
+                  type: integer
+                  minimum: 18
+                  maximum: 60
+                  description: Current age
+                  example: 35
+                retirementAge:
+                  type: integer
+                  minimum: 40
+                  maximum: 80
+                  description: Planned retirement age
+                  example: 60
+                monthlyExpensesINR:
+                  type: number
+                  minimum: 1
+                  description: Current monthly expenses in INR
+                  example: 50000
+                currency:
+                  type: string
+                  description: Must be INR
+                  example: INR
+                currentCorpusINR:
+                  type: number
+                  minimum: 0
+                  description: Current retirement corpus/savings in INR
+                  default: 0
+                  example: 500000
+                monthlyContributionINR:
+                  type: number
+                  minimum: 0
+                  description: Monthly contribution to retirement savings in INR
+                  default: 0
+                  example: 15000
+                inflationPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected annual inflation rate (percentage)
+                  default: 6
+                  example: 6
+                preRetReturnPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected pre-retirement investment return rate (percentage)
+                  default: 10
+                  example: 10
+                postRetReturnPct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Expected post-retirement investment return rate (percentage)
+                  default: 7
+                  example: 7
+                lifeExpectancyAge:
+                  type: integer
+                  minimum: 60
+                  maximum: 150
+                  description: Expected life expectancy age
+                  default: 85
+                  example: 85
+                goals:
+                  type: array
+                  minItems: 1
+                  description: List of financial goals
+                  items:
+                    type: object
+                    required:
+                      - name
+                      - amountTodayINR
+                      - targetYear
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                        description: Goal name/description
+                        example: Child's education
+                      amountTodayINR:
+                        type: number
+                        minimum: 1
+                        description: Goal amount in today's value (INR)
+                        example: 2000000
+                      targetYear:
+                        type: integer
+                        description: Target year for achieving the goal
+                        example: 2035
+      responses:
+        '200':
+          description: Goals plan calculated successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          inputs:
+                            type: object
+                            description: Validated input parameters
+                          goals:
+                            type: object
+                            description: Goals analysis with inflation
+                            properties:
+                              inflatedGoals:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    amountTodayINR:
+                                      type: integer
+                                    targetYear:
+                                      type: integer
+                                    futureValueINR:
+                                      type: integer
+                                    yearsToGoal:
+                                      type: integer
+                              totalGoalsFutureValueINR:
+                                type: integer
+                              goalInflationRate:
+                                type: string
+                          projection:
+                            type: object
+                            description: Retirement projection with goals
+                          assumptions:
+                            type: object
+                            description: Assumptions used
+                          simplificationNote:
+                            type: string
+                          trialInfo:
+                            type: object
+                            description: Trial information (if applicable)
+              examples:
+                success_new_trial:
+                  summary: Successful calculation (new trial)
+                  value:
+                    status: OK
+                    missingFields: []
+                    messages: []
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      inputs:
+                        currentAge: 35
+                        retirementAge: 60
+                        lifeExpectancyAge: 85
+                        monthlyExpensesINR: 50000
+                        currentCorpusINR: 500000
+                        monthlyContributionINR: 15000
+                        numberOfGoals: 2
+                      goals:
+                        inflatedGoals:
+                          - name: Child's education
+                            amountTodayINR: 2000000
+                            targetYear: 2035
+                            futureValueINR: 5187485
+                            yearsToGoal: 10
+                          - name: House down payment
+                            amountTodayINR: 3000000
+                            targetYear: 2030
+                            futureValueINR: 4831530
+                            yearsToGoal: 5
+                        totalGoalsFutureValueINR: 10019015
+                        goalInflationRate: "10%"
+                      projection:
+                        yearsToRetirement: 25
+                        retirementYears: 25
+                        futureMonthlyExpenseINR: 214642
+                        annualExpenseAtRetirementINR: 2575704
+                        baseRetirementCorpusINR: 35420189
+                        totalGoalsAmountINR: 10019015
+                        totalRetirementCorpusNeededINR: 45439204
+                        corpusFromCurrentInvestmentsINR: 5417331
+                        corpusFromMonthlyContributionsINR: 19858935
+                        totalCorpusAtRetirementINR: 25276266
+                        shortfallINR: 20162938
+                        surplusINR: 0
+                        readinessPercentage: 55.63
+                      assumptions:
+                        inflationPct: 6
+                        preRetReturnPct: 10
+                        postRetReturnPct: 7
+                        goalInflationPct: 10
+                      simplificationNote: Goal costs are added to required retirement corpus. Each goal is inflated at 10% annually.
+                      trialInfo:
+                        isNewTrial: true
+                        trialEndsAt: '2026-03-13T13:00:00.000Z'
+                        message: Trial activated for Goals Planning feature (30 days).
+                trial_expired:
+                  summary: Trial expired - upgrade required
+                  value:
+                    status: UPGRADE_REQUIRED
+                    missingFields: []
+                    messages:
+                      - Trial expired. Please subscribe to continue using Goals Planning.
+                    warnings: []
+                    disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                    data:
+                      userId: usr_abc123xyz
+                      trialEnded: true
+                      subscriptionRequired: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  schemas:
+    ResponseEnvelope:
+      type: object
+      required:
+        - status
+        - missingFields
+        - messages
+        - warnings
+        - disclaimer
+        - data
+      properties:
+        status:
+          type: string
+          enum:
+            - OK
+            - NEEDS_INPUT
+            - DENIED
+            - UPGRADE_REQUIRED
+            - ERROR
+          description: Response status
+          example: OK
+        missingFields:
+          type: array
+          items:
+            type: string
+          description: List of missing required fields (for NEEDS_INPUT status)
+          example: []
+        messages:
+          type: array
+          items:
+            type: string
+          description: Status messages
+          example: []
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Warning messages (e.g., PII stripped)
+          example: []
+        disclaimer:
+          type: string
+          description: Standard disclaimer for educational purposes
+          example: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+        requestId:
+          type: string
+          description: Correlation ID for request tracing (included in error responses)
+          example: 550e8400-e29b-41d4-a716-446655440000
+        data:
+          type: object
+          description: Response data (varies by endpoint)
+          example: {}
+
+  responses:
+    UnauthorizedError:
+      description: Unauthorized - Invalid or missing API key
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ResponseEnvelope'
+              - type: object
+                properties:
+                  status:
+                    type: string
+                    example: DENIED
+                  messages:
+                    type: array
+                    items:
+                      type: string
+                    example:
+                      - 'Unauthorized: API key is required. Please provide x-api-key header.'
+                  requestId:
+                    type: string
+                    example: 550e8400-e29b-41d4-a716-446655440000
+          examples:
+            missing_api_key:
+              summary: Missing API key
+              value:
+                status: DENIED
+                missingFields: []
+                messages:
+                  - 'Unauthorized: API key is required. Please provide x-api-key header.'
+                warnings: []
+                disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                requestId: 550e8400-e29b-41d4-a716-446655440000
+                data: {}
+            invalid_api_key:
+              summary: Invalid API key
+              value:
+                status: DENIED
+                missingFields: []
+                messages:
+                  - 'Unauthorized: Invalid API key.'
+                warnings: []
+                disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                requestId: 550e8400-e29b-41d4-a716-446655440000
+                data: {}
+    
+    ErrorResponse:
+      description: Server error - Service temporarily unavailable
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ResponseEnvelope'
+              - type: object
+                properties:
+                  status:
+                    type: string
+                    example: ERROR
+                  messages:
+                    type: array
+                    items:
+                      type: string
+                    example:
+                      - 'Service temporarily unavailable. Please try again later.'
+                  requestId:
+                    type: string
+                    example: 550e8400-e29b-41d4-a716-446655440000
+          examples:
+            service_error:
+              summary: Service temporarily unavailable
+              value:
+                status: ERROR
+                missingFields: []
+                messages:
+                  - 'Service temporarily unavailable. Please try again later.'
+                warnings: []
+                disclaimer: Educational estimate (India/INR). Not investment advice. Consult a SEBI-registered adviser for personalized advice.
+                requestId: 550e8400-e29b-41d4-a716-446655440000
+                data: {}
+
+  /calculators/simple:
+    post:
+      summary: Simple retirement calculator
+      description: |
+        Calculate retirement plan using basic inputs with flat structure.
+        This calculator provides fundamental retirement corpus calculations with inflation adjustments,
+        SIP contribution projections, and shortfall/surplus analysis.
+      operationId: calculateSimpleRetirement
+      tags:
+        - Calculators
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - age
+                - retirementAge
+                - monthlyExpenses
+              properties:
+                age:
+                  type: integer
+                  minimum: 18
+                  maximum: 80
+                  description: Current age
+                  example: 35
+                retirementAge:
+                  type: integer
+                  minimum: 40
+                  maximum: 90
+                  description: Planned retirement age
+                  example: 60
+                lifeExpectancy:
+                  type: integer
+                  minimum: 60
+                  maximum: 120
+                  description: Expected life expectancy age
+                  default: 85
+                  example: 85
+                monthlyExpenses:
+                  type: number
+                  minimum: 1
+                  description: Current monthly expenses in INR
+                  example: 50000
+                currentCorpus:
+                  type: number
+                  minimum: 0
+                  description: Current retirement corpus/savings in INR
+                  default: 0
+                  example: 500000
+                monthlyContribution:
+                  type: number
+                  minimum: 0
+                  description: Monthly contribution towards retirement (SIP) in INR
+                  default: 0
+                  example: 15000
+                inflationRate:
+                  type: number
+                  minimum: 0
+                  maximum: 20
+                  description: Expected annual inflation rate in percentage
+                  default: 6
+                  example: 6
+                preRetirementReturn:
+                  type: number
+                  minimum: 0
+                  maximum: 30
+                  description: Expected return on investments before retirement in percentage
+                  default: 10
+                  example: 10
+                postRetirementReturn:
+                  type: number
+                  minimum: 0
+                  maximum: 20
+                  description: Expected return on investments after retirement in percentage
+                  default: 7
+                  example: 7
+                currency:
+                  type: string
+                  description: Currency code
+                  default: INR
+                  example: INR
+      responses:
+        '200':
+          description: Simple retirement calculation completed successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          inputs:
+                            type: object
+                            description: Validated input parameters
+                          results:
+                            type: object
+                            description: Calculation results
+                            properties:
+                              yearsToRetirement:
+                                type: integer
+                              retirementYears:
+                                type: integer
+                              futureMonthlyExpense:
+                                type: number
+                              totalCorpusNeeded:
+                                type: number
+                              corpusFromCurrent:
+                                type: number
+                              corpusFromSIP:
+                                type: number
+                              totalCorpusAtRetirement:
+                                type: number
+                              shortfall:
+                                type: number
+                              surplus:
+                                type: number
+                              readinessPercentage:
+                                type: number
+                          recommendations:
+                            type: object
+                            description: Investment recommendations
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /calculators/advanced:
+    post:
+      summary: Advanced retirement calculator
+      description: |
+        Comprehensive retirement calculator with complex data inputs including multiple investment types,
+        dependents with expense tracking, future goals with inflation compounding, investment diversification
+        analysis, risk factor assessment, and detailed recommendations.
+        
+        **Supported Features:**
+        - Multiple investment types (Mutual Funds, Fixed Deposits, Gold, Stocks, Bonds, PPF, NPS, EPF, Real Estate)
+        - Dependent management with age and expense tracking
+        - Future financial goals with category-based classification
+        - Investment diversification analysis
+        - Risk assessment and recommendations
+      operationId: calculateAdvancedRetirement
+      tags:
+        - Calculators
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - personalDetails
+                - monthlyExpenses
+              properties:
+                personalDetails:
+                  type: object
+                  required:
+                    - age
+                    - retirementAge
+                  properties:
+                    age:
+                      type: integer
+                      minimum: 18
+                      maximum: 80
+                      description: Current age
+                      example: 35
+                    retirementAge:
+                      type: integer
+                      minimum: 40
+                      maximum: 90
+                      description: Planned retirement age
+                      example: 60
+                    gender:
+                      type: string
+                      enum: [male, female, other, not_specified]
+                      description: Gender (optional, for insurance calculations)
+                      example: male
+                investments:
+                  type: array
+                  description: Array of all current investments
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - currentValue
+                    properties:
+                      type:
+                        type: string
+                        enum: [mutual_fund, fixed_deposit, gold, stocks, bonds, ppf, nps, epf, real_estate, other]
+                        description: Type of investment
+                        example: mutual_fund
+                      name:
+                        type: string
+                        maxLength: 200
+                        description: Name/description of the investment
+                        example: HDFC Balanced Advantage Fund
+                      currentValue:
+                        type: number
+                        minimum: 0
+                        description: Current value of the investment in INR
+                        example: 500000
+                      returnRate:
+                        type: number
+                        minimum: -100
+                        maximum: 100
+                        description: Expected annual return rate in percentage
+                        default: 10
+                        example: 12
+                      isLiquid:
+                        type: boolean
+                        description: Whether the investment is liquid
+                        default: true
+                        example: true
+                dependents:
+                  type: array
+                  description: Array of dependents with their details
+                  items:
+                    type: object
+                    required:
+                      - relationship
+                      - age
+                    properties:
+                      relationship:
+                        type: string
+                        enum: [spouse, child, parent, in_law, sibling, other]
+                        description: Relationship to the user
+                        example: spouse
+                      age:
+                        type: integer
+                        minimum: 0
+                        maximum: 120
+                        description: Current age of the dependent
+                        example: 33
+                      gender:
+                        type: string
+                        enum: [male, female, other]
+                        description: Gender of the dependent
+                        example: female
+                      annualExpense:
+                        type: number
+                        minimum: 0
+                        description: Annual expense for this dependent in INR
+                        default: 0
+                        example: 100000
+                goals:
+                  type: array
+                  description: Array of future financial goals
+                  items:
+                    type: object
+                    required:
+                      - name
+                      - targetYear
+                      - currentAmount
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                        description: Name of the goal
+                        example: Child's higher education
+                      category:
+                        type: string
+                        enum: [education, wedding, property, vehicle, travel, healthcare, business, other]
+                        description: Category of the goal
+                        default: other
+                        example: education
+                      targetYear:
+                        type: integer
+                        minimum: 2026
+                        description: Year when this goal needs to be achieved
+                        example: 2035
+                      currentAmount:
+                        type: number
+                        minimum: 1
+                        description: Estimated amount needed in today's terms (INR)
+                        example: 2000000
+                monthlyExpenses:
+                  type: number
+                  minimum: 1
+                  description: Current monthly expenses in INR
+                  example: 50000
+                inflationRate:
+                  type: number
+                  minimum: 0
+                  maximum: 20
+                  description: Expected annual inflation rate in percentage
+                  example: 6
+                lifeExpectancy:
+                  type: integer
+                  minimum: 60
+                  maximum: 120
+                  description: Expected life expectancy age
+                  example: 85
+                currency:
+                  type: string
+                  description: Currency code
+                  default: INR
+                  example: INR
+      responses:
+        '200':
+          description: Advanced retirement calculation completed successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          inputs:
+                            type: object
+                            description: Validated input parameters
+                          investmentAnalysis:
+                            type: object
+                            description: Analysis of current investments
+                            properties:
+                              totalInvestments:
+                                type: number
+                              liquidAssets:
+                                type: number
+                              nonLiquidAssets:
+                                type: number
+                              diversification:
+                                type: object
+                          dependentAnalysis:
+                            type: object
+                            description: Analysis of dependents and their expenses
+                          goalAnalysis:
+                            type: object
+                            description: Analysis of future goals with inflation
+                          retirementProjection:
+                            type: object
+                            description: Retirement corpus projection
+                          recommendations:
+                            type: array
+                            description: Detailed recommendations by category
+                            items:
+                              type: object
+                              properties:
+                                category:
+                                  type: string
+                                priority:
+                                  type: string
+                                recommendation:
+                                  type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /calculators/info:
+    get:
+      summary: Get calculator information
+      description: |
+        Returns information about available calculators, their features, and supported parameters.
+        Useful for understanding which calculator to use and what data is required.
+      operationId: getCalculatorInfo
+      tags:
+        - Calculators
+      responses:
+        '200':
+          description: Calculator information retrieved successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          calculators:
+                            type: object
+                            properties:
+                              simple:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                  description:
+                                    type: string
+                                  endpoint:
+                                    type: string
+                                  method:
+                                    type: string
+                                  requiredFields:
+                                    type: array
+                                    items:
+                                      type: string
+                                  optionalFields:
+                                    type: array
+                                    items:
+                                      type: string
+                                  features:
+                                    type: array
+                                    items:
+                                      type: string
+                              advanced:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                  description:
+                                    type: string
+                                  endpoint:
+                                    type: string
+                                  method:
+                                    type: string
+                                  requiredFields:
+                                    type: array
+                                    items:
+                                      type: string
+                                  optionalFields:
+                                    type: array
+                                    items:
+                                      type: string
+                                  features:
+                                    type: array
+                                    items:
+                                      type: string
+                                  supportedInvestmentTypes:
+                                    type: array
+                                    items:
+                                      type: string
+                                  supportedGoalCategories:
+                                    type: array
+                                    items:
+                                      type: string
+                                  supportedDependentRelationships:
+                                    type: array
+                                    items:
+                                      type: string
+                          version:
+                            type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+tags:
+  - name: Health
+    description: Service health and status endpoints
+  - name: Eligibility
+    description: User eligibility validation
+  - name: Retirement
+    description: Retirement planning calculations
+  - name: Entitlements
+    description: User entitlement, trial, and subscription management
+  - name: Goals
+    description: Advanced goals planning with retirement projections (requires trial/subscription)
+  - name: Calculators
+    description: Simple and advanced retirement calculators with comprehensive features

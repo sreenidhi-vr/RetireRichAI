@@ -1,0 +1,36 @@
+# Frontend (archived)
+archive/
+frontend/
+
+# Development files
+*.md
+!README.md
+
+# Test files
+test/
+*.test.js
+jest.config.js
+coverage/
+
+# Documentation
+docs/
+swagger/swagger.json
+
+# Config files
+.env.example
+.gitignore
+.npmignore
+appmap.yml
+log4js.config.json
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
+
+# Build tools
+webpack.config.js
+.babelrc

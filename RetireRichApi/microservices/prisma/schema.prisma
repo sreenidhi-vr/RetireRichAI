@@ -1,0 +1,205 @@
+// Prisma Schema for RetireRich Backend
+// This provides ORM capability alongside existing MongoDB driver usage
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("MONGO_URI")
+}
+
+// User collection
+model User {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  email             String   @unique
+  password          String
+  name              String?
+  phoneNumber       String?
+  isEmailVerified   Boolean  @default(false)
+  emailVerificationToken String?
+  resetPasswordToken String?
+  resetPasswordExpires DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  sessions          UserSession[]
+  referrals         Referral[]
+  payments          Payment[]
+  
+  @@map("users")
+}
+
+// User Session collection
+model UserSession {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @db.ObjectId
+  sessionToken      String   @unique
+  questionnaireData Json?
+  retirementData    Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  expiresAt         DateTime?
+  
+  user              User     @relation(fields: [userId], references: [id])
+  
+  @@map("usersessions")
+}
+
+// Referral collection
+model Referral {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @db.ObjectId
+  referralCode      String   @unique
+  referredUsers     String[] @db.ObjectId
+  totalReferrals    Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  user              User     @relation(fields: [userId], references: [id])
+  
+  @@map("referrals")
+}
+
+// Coupon Code collection
+model CouponCode {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  code              String   @unique
+  discountPercent   Float
+  discountAmount    Float?
+  expiryDate        DateTime
+  maxUsageCount     Int?
+  usedCount         Int      @default(0)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("couponcodes")
+}
+
+// Payment collection
+model Payment {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @db.ObjectId
+  amount            Float
+  currency          String   @default("INR")
+  status            String   // pending, completed, failed
+  paymentMethod     String?
+  transactionId     String?  @unique
+  orderId           String?
+  couponCode        String?
+  discountApplied   Float?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  user              User     @relation(fields: [userId], references: [id])
+  
+  @@map("payments")
+}
+
+// Advisor collection
+model Advisor {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  name              String
+  email             String   @unique
+  phoneNumber       String?
+  specialization    String[]
+  experience        Int?
+  rating            Float?   @default(0.0)
+  reviewCount       Int      @default(0)
+  isActive          Boolean  @default(true)
+  bio               String?
+  certifications    String[]
+  location          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("advisors")
+}
+
+// Assumptions collection (retirement calculation assumptions)
+model Assumption {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  category          String   // inflation, returns, etc.
+  key               String
+  value             Float
+  description       String?
+  isDefault         Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@unique([category, key])
+  @@map("assumptions")
+}
+
+// Statistics collection
+model Statistic {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  metric            String
+  value             Float
+  metadata          Json?
+  date              DateTime @default(now())
+  
+  @@map("statistics")
+}
+
+// User Query collection - stores user retirement planning queries
+model UserQuery {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  UUID              String
+  Request           Json
+  timestamp         DateTime @default(now())
+  
+  @@map("UserQuery")
+}
+
+// Query Result collection (user_results) - stores retirement calculation results
+model QueryResult {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  UUID              String
+  Result            Json
+  timestamp         DateTime @default(now())
+  
+  @@map("QueryResult")
+}
+
+// User Journey Status collection - tracks user completion status
+model UserJourneyStatus {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String
+  completionStatus  Boolean  @default(false)
+  completedDate     DateTime?
+  createdAt         DateTime @default(now())
+  
+  @@map("user_journey_status")
+}
+
+// RR Entitlements collection - stores user entitlements for RR Actions API
+model RREntitlement {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @unique
+  tier              String   // free, premium, enterprise
+  features          Json?
+  quotas            Json?
+  expiresAt         DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("rr_entitlements")
+}
+
+// User Referral Code collection - stores referral codes (alternative to Referral model)
+model UserReferralCode {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @unique
+  referralCode      String   @unique
+  referredBy        String?
+  referredUsers     String[] @db.ObjectId
+  totalReferrals    Int      @default(0)
+  rewards           Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("UserReferralCode")
+}

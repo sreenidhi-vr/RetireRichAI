@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: RetireRich Assumptions Management API
+  description: |
+    API for managing system-wide retirement planning assumptions including inflation rates, 
+    life expectancy, safe withdrawal rates, and post-retirement returns.
+    
+    These assumptions are used as defaults across all retirement calculation services.
+  version: 1.0.0
+  contact:
+    name: RetireRich API Support
+    email: support@retirerich.ai
+
+servers:
+  - url: http://localhost:37836/api/v1
+    description: Development server
+  - url: https://api.retirerich.ai/api/v1
+    description: Production server
+
+tags:
+  - name: Assumptions
+    description: System-wide retirement planning assumptions management
+
+paths:
+  /assumptions:
+    get:
+      tags:
+        - Assumptions
+      summary: Get current system assumptions
+      description: |
+        Retrieves the current system-wide retirement planning assumptions from the database.
+        These assumptions are used as defaults when users don't provide custom values.
+        
+        Returns 404 with default values if no assumptions are configured in the database.
+      operationId: getAssumptions
+      responses:
+        '200':
+          description: Successfully retrieved assumptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssumptionsResponse'
+              example:
+                success: true
+                data:
+                  inflationRate: 0.06
+                  lifeExpectancy: 85
+                  safeWithdrawalRate: 0.04
+                  postRetirementReturn: 0.07
+                  updatedAt: "2026-02-12T14:30:00.000Z"
+        '404':
+          description: No assumptions found - returns system defaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssumptionsNotFoundResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags:
+        - Assumptions
+      summary: Update system assumptions
+      description: |
+        Updates the system-wide retirement planning assumptions in the database.
+        This endpoint should be restricted to admin users in production.
+        
+        **Note:** Authentication middleware should be enabled for production use.
+      operationId: updateAssumptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssumptionsUpdateRequest'
+            example:
+              inflationRate: 0.06
+              lifeExpectancy: 85
+              safeWithdrawalRate: 0.04
+              postRetirementReturn: 0.07
+      responses:
+        '200':
+          description: Successfully updated assumptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssumptionsUpdateResponse'
+              example:
+                success: true
+                message: "Assumptions updated successfully"
+                data:
+                  inflationRate: 0.06
+                  lifeExpectancy: 85
+                  safeWithdrawalRate: 0.04
+                  postRetirementReturn: 0.07
+                  updatedAt: "2026-02-12T14:30:00.000Z"
+                result:
+                  acknowledged: true
+                  modifiedCount: 1
+                  upsertedCount: 0
+                  upsertedId: null
+        '400':
+          description: Invalid input - validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                invalidInflationRate:
+                  value:
+                    success: false
+                    error: "Inflation rate is required and must be a non-negative number"
+                invalidLifeExpectancy:
+                  value:
+                    success: false
+                    error: "Life expectancy must be between 1 and 150 years"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    AssumptionsData:
+      type: object
+      required:
+        - inflationRate
+        - lifeExpectancy
+      properties:
+        inflationRate:
+          type: number
+          format: double
+          description: Annual inflation rate in decimal format (0.06 = 6%)
+          minimum: 0
+          maximum: 1
+          example: 0.06
+        lifeExpectancy:
+          type: integer
+          description: Average life expectancy in years
+          minimum: 1
+          maximum: 150
+          example: 85
+        safeWithdrawalRate:
+          type: number
+          format: double
+          description: Safe withdrawal rate in decimal format (0.04 = 4%)
+          minimum: 0
+          maximum: 1
+          example: 0.04
+        postRetirementReturn:
+          type: number
+          format: double
+          description: Expected post-retirement return rate in decimal format (0.07 = 7%)
+          minimum: 0
+          maximum: 1
+          example: 0.07
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of last update
+          example: "2026-02-12T14:30:00.000Z"
+
+    AssumptionsResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/AssumptionsData'
+
+    AssumptionsNotFoundResponse:
+      type: object
+      required:
+        - success
+        - error
+        - data
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: "No assumptions found in database. Using system defaults."
+        data:
+          $ref: '#/components/schemas/AssumptionsData'
+
+    AssumptionsUpdateRequest:
+      type: object
+      required:
+        - inflationRate
+        - lifeExpectancy
+      properties:
+        inflationRate:
+          type: number
+          format: double
+          description: Annual inflation rate in decimal format (0.06 = 6%)
+          minimum: 0
+          maximum: 1
+          example: 0.06
+        lifeExpectancy:
+          type: integer
+          description: Average life expectancy in years
+          minimum: 1
+          maximum: 150
+          example: 85
+        safeWithdrawalRate:
+          type: number
+          format: double
+          description: Safe withdrawal rate in decimal format (0.04 = 4%)
+          minimum: 0
+          maximum: 1
+          example: 0.04
+        postRetirementReturn:
+          type: number
+          format: double
+          description: Expected post-retirement return rate in decimal format (0.07 = 7%)
+          minimum: 0
+          maximum: 1
+          example: 0.07
+
+    AssumptionsUpdateResponse:
+      type: object
+      required:
+        - success
+        - message
+        - data
+        - result
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Assumptions updated successfully"
+        data:
+          $ref: '#/components/schemas/AssumptionsData'
+        result:
+          type: object
+          properties:
+            acknowledged:
+              type: boolean
+            modifiedCount:
+              type: integer
+            upsertedCount:
+              type: integer
+            upsertedId:
+              type: string
+              nullable: true
+
+    ValidationErrorResponse:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: "Validation error message"
+
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: "Failed to fetch assumptions"
+        details:
+          type: string
+          description: Additional error details (only in development mode)
+          example: "MongoDB connection timeout"
